@@ -1,0 +1,66 @@
+name: Render Ep1 Mengecil Seukuran Semut (Full MP4)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render-parts:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 0
+            frames: "0-749"
+          - part: 1
+            frames: "750-1499"
+          - part: 2
+            frames: "1500-2249"
+          - part: 3
+            frames: "2250-2999"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Render Part ${{ matrix.part }}
+        run: npx remotion render src/index.ts MengecilSemut out/part-${{ matrix.part }}.mp4 --frames=${{ matrix.frames }}
+
+      - name: Upload Part ${{ matrix.part }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ep1-semut-part-${{ matrix.part }}
+          path: out/part-${{ matrix.part }}.mp4
+
+  merge:
+    needs: render-parts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all parts
+        uses: actions/download-artifact@v4
+        with:
+          path: parts
+
+      - name: Install FFmpeg and Merge Full MP4
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          mkdir -p out
+          printf "file '%s'\n" \
+            "$PWD/parts/ep1-semut-part-0/part-0.mp4" \
+            "$PWD/parts/ep1-semut-part-1/part-1.mp4" \
+            "$PWD/parts/ep1-semut-part-2/part-2.mp4" \
+            "$PWD/parts/ep1-semut-part-3/part-3.mp4" > list.txt
+          ffmpeg -f concat -safe 0 -i list.txt -c copy out/ep1-mengecil-semut-full.mp4
+
+      - name: Upload Final Full MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: ep1-mengecil-semut-FULL-mp4
+          path: out/ep1-mengecil-semut-full.mp4
